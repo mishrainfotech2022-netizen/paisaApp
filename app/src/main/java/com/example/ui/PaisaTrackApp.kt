@@ -78,11 +78,18 @@ object Routes {
     const val REPORTS = "reports"
     const val SETTINGS = "settings"
     const val DATE_DETAIL = "date_detail/{epochDay}"
-    const val ADD_EDIT_TX = "add_edit_tx?txId={txId}&type={type}&epochDay={epochDay}"
+    const val ADD_INCOME = "add_income?epochDay={epochDay}"
+    const val ADD_EXPENSE = "add_expense?epochDay={epochDay}"
+    const val EDIT_TRANSACTION = "edit_transaction/{txId}"
 
     fun dateDetail(date: LocalDate): String = "date_detail/${date.toEpochDay()}"
-    fun addEditTx(txId: Long = 0L, type: TransactionType = TransactionType.EXPENSE, date: LocalDate = LocalDate.now()): String =
-        "add_edit_tx?txId=$txId&type=${type.value}&epochDay=${date.toEpochDay()}"
+    fun addIncome(date: LocalDate = LocalDate.now()): String =
+        "add_income?epochDay=${date.toEpochDay()}"
+    fun addExpense(date: LocalDate = LocalDate.now()): String =
+        "add_expense?epochDay=${date.toEpochDay()}"
+    fun addTransaction(type: TransactionType, date: LocalDate = LocalDate.now()): String =
+        if (type == TransactionType.INCOME) addIncome(date) else addExpense(date)
+    fun editTransaction(txId: Long): String = "edit_transaction/$txId"
 }
 
 private data class BottomNavTab(
@@ -319,10 +326,10 @@ fun PaisaTrackApp(viewModel: PaisaTrackViewModel) {
                                         onNextMonth = viewModel::selectNextMonth,
                                         onJumpCurrentMonth = viewModel::jumpToCurrentMonth,
                                         onAddTransaction = { type, date ->
-                                            navController.navigate(Routes.addEditTx(0L, type, date))
+                                            navController.navigate(Routes.addTransaction(type, date))
                                         },
                                         onEditTransaction = { tx ->
-                                            navController.navigate(Routes.addEditTx(tx.id, tx.type, tx.date))
+                                            navController.navigate(Routes.editTransaction(tx.id))
                                         },
                                         onViewAllHistory = { navigateTab(Routes.HISTORY) },
                                         onOpenBudgetSettings = {
@@ -342,7 +349,7 @@ fun PaisaTrackApp(viewModel: PaisaTrackViewModel) {
                                             navController.navigate(Routes.dateDetail(date))
                                         },
                                         onQuickAddForToday = { type ->
-                                            navController.navigate(Routes.addEditTx(0L, type, LocalDate.now()))
+                                            navController.navigate(Routes.addTransaction(type, LocalDate.now()))
                                         }
                                     )
                                 }
@@ -357,10 +364,10 @@ fun PaisaTrackApp(viewModel: PaisaTrackViewModel) {
                                         onNextMonth = viewModel::selectNextMonth,
                                         onJumpCurrentMonth = viewModel::jumpToCurrentMonth,
                                         onAddTransaction = { type, date ->
-                                            navController.navigate(Routes.addEditTx(0L, type, date))
+                                            navController.navigate(Routes.addTransaction(type, date))
                                         },
                                         onEditTransaction = { tx ->
-                                            navController.navigate(Routes.addEditTx(tx.id, tx.type, tx.date))
+                                            navController.navigate(Routes.editTransaction(tx.id))
                                         },
                                         onDeleteTransaction = { tx ->
                                             viewModel.deleteTransaction(tx.id, tx.title)
@@ -435,10 +442,10 @@ fun PaisaTrackApp(viewModel: PaisaTrackViewModel) {
                                         currencySymbol = uiState.config.currencySymbol,
                                         onBack = { navController.popBackStack() },
                                         onAddForDate = { type, selectedDate ->
-                                            navController.navigate(Routes.addEditTx(0L, type, selectedDate))
+                                            navController.navigate(Routes.addTransaction(type, selectedDate))
                                         },
                                         onEditTransaction = { tx ->
-                                            navController.navigate(Routes.addEditTx(tx.id, tx.type, tx.date))
+                                            navController.navigate(Routes.editTransaction(tx.id))
                                         },
                                         onDeleteTransaction = { tx ->
                                             viewModel.deleteTransaction(tx.id, tx.title)
@@ -446,33 +453,20 @@ fun PaisaTrackApp(viewModel: PaisaTrackViewModel) {
                                     )
                                 }
 
+                                // Dedicated full-screen page: Add Income
                                 composable(
-                                    route = Routes.ADD_EDIT_TX,
+                                    route = Routes.ADD_INCOME,
                                     arguments = listOf(
-                                        navArgument("txId") {
-                                            type = NavType.LongType
-                                            defaultValue = 0L
-                                        },
-                                        navArgument("type") {
-                                            type = NavType.StringType
-                                            defaultValue = TransactionType.EXPENSE.value
-                                        },
                                         navArgument("epochDay") {
                                             type = NavType.LongType
                                             defaultValue = LocalDate.now().toEpochDay()
                                         }
                                     )
                                 ) { entry ->
-                                    val txId = entry.arguments?.getLong("txId") ?: 0L
-                                    val typeArg = TransactionType.fromValue(
-                                        entry.arguments?.getString("type") ?: TransactionType.EXPENSE.value
-                                    )
                                     val epochDay = entry.arguments?.getLong("epochDay") ?: LocalDate.now().toEpochDay()
-                                    val existing = if (txId > 0L) viewModel.getTransactionById(txId) else null
-
                                     AddEditTransactionScreen(
-                                        existingTransaction = existing,
-                                        initialType = typeArg,
+                                        existingTransaction = null,
+                                        initialType = TransactionType.INCOME,
                                         initialDate = LocalDate.ofEpochDay(epochDay),
                                         currencyCode = uiState.config.currencyCode,
                                         currencySymbol = uiState.config.currencySymbol,
@@ -492,14 +486,93 @@ fun PaisaTrackApp(viewModel: PaisaTrackViewModel) {
                                                     navController.popBackStack()
                                                 }
                                             )
-                                        },
-                                        onDelete = if (existing != null) {
-                                            { id, title ->
+                                        }
+                                    )
+                                }
+
+                                // Dedicated full-screen page: Add Expense
+                                composable(
+                                    route = Routes.ADD_EXPENSE,
+                                    arguments = listOf(
+                                        navArgument("epochDay") {
+                                            type = NavType.LongType
+                                            defaultValue = LocalDate.now().toEpochDay()
+                                        }
+                                    )
+                                ) { entry ->
+                                    val epochDay = entry.arguments?.getLong("epochDay") ?: LocalDate.now().toEpochDay()
+                                    AddEditTransactionScreen(
+                                        existingTransaction = null,
+                                        initialType = TransactionType.EXPENSE,
+                                        initialDate = LocalDate.ofEpochDay(epochDay),
+                                        currencyCode = uiState.config.currencyCode,
+                                        currencySymbol = uiState.config.currencySymbol,
+                                        onBack = { navController.popBackStack() },
+                                        onSave = { id, type, amountPaise, title, category, date, paymentMethod, notes ->
+                                            viewModel.saveTransaction(
+                                                id = id,
+                                                type = type,
+                                                amountPaise = amountPaise,
+                                                title = title,
+                                                category = category,
+                                                date = date,
+                                                paymentMethod = paymentMethod,
+                                                notes = notes,
+                                                onSaved = {
+                                                    viewModel.selectMonth(java.time.YearMonth.from(date))
+                                                    navController.popBackStack()
+                                                }
+                                            )
+                                        }
+                                    )
+                                }
+
+                                // Dedicated full-screen page: Edit Transaction
+                                composable(
+                                    route = Routes.EDIT_TRANSACTION,
+                                    arguments = listOf(
+                                        navArgument("txId") {
+                                            type = NavType.LongType
+                                        }
+                                    )
+                                ) { entry ->
+                                    val txId = entry.arguments?.getLong("txId") ?: 0L
+                                    val existing = uiState.allTransactions.firstOrNull { it.id == txId }
+
+                                    if (existing == null) {
+                                        LaunchedEffect(txId) {
+                                            navController.popBackStack()
+                                        }
+                                    } else {
+                                        AddEditTransactionScreen(
+                                            existingTransaction = existing,
+                                            initialType = existing.type,
+                                            initialDate = existing.date,
+                                            currencyCode = uiState.config.currencyCode,
+                                            currencySymbol = uiState.config.currencySymbol,
+                                            onBack = { navController.popBackStack() },
+                                            onSave = { id, type, amountPaise, title, category, date, paymentMethod, notes ->
+                                                viewModel.saveTransaction(
+                                                    id = id,
+                                                    type = type,
+                                                    amountPaise = amountPaise,
+                                                    title = title,
+                                                    category = category,
+                                                    date = date,
+                                                    paymentMethod = paymentMethod,
+                                                    notes = notes,
+                                                    onSaved = {
+                                                        viewModel.selectMonth(java.time.YearMonth.from(date))
+                                                        navController.popBackStack()
+                                                    }
+                                                )
+                                            },
+                                            onDelete = { id, title ->
                                                 viewModel.deleteTransaction(id, title)
                                                 navController.popBackStack()
                                             }
-                                        } else null
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }

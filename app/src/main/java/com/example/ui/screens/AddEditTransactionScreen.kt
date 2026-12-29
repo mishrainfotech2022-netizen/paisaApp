@@ -34,13 +34,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -100,33 +100,34 @@ fun AddEditTransactionScreen(
     BackHandler(onBack = onBack)
 
     val isEditing = existingTransaction != null
-    var type by rememberSaveable {
+    val formKey = "${existingTransaction?.id ?: 0L}_${initialType.value}"
+    var type by rememberSaveable(formKey) {
         mutableStateOf(existingTransaction?.type ?: initialType)
     }
-    var amountInput by rememberSaveable {
+    var amountInput by rememberSaveable(formKey) {
         mutableStateOf(existingTransaction?.let { MoneyFormatter.paiseToEditableString(it.amountPaise) } ?: "")
     }
-    var titleInput by rememberSaveable {
+    var titleInput by rememberSaveable(formKey) {
         mutableStateOf(existingTransaction?.title ?: "")
     }
-    var selectedCategory by rememberSaveable {
+    var selectedCategory by rememberSaveable(formKey) {
         mutableStateOf(
             existingTransaction?.category
                 ?: PaisaConstants.categoriesFor(existingTransaction?.type ?: initialType).first()
         )
     }
-    var selectedDateEpochDay by rememberSaveable {
+    var selectedDateEpochDay by rememberSaveable(formKey) {
         mutableStateOf((existingTransaction?.date ?: initialDate).toEpochDay())
     }
-    var selectedPaymentMethod by rememberSaveable {
+    var selectedPaymentMethod by rememberSaveable(formKey) {
         mutableStateOf(existingTransaction?.paymentMethod ?: PaisaConstants.PAYMENT_METHODS.first())
     }
-    var notesInput by rememberSaveable {
+    var notesInput by rememberSaveable(formKey) {
         mutableStateOf(existingTransaction?.notes ?: "")
     }
-    var amountError by rememberSaveable { mutableStateOf<String?>(null) }
-    var titleError by rememberSaveable { mutableStateOf<String?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var amountError by rememberSaveable(formKey) { mutableStateOf<String?>(null) }
+    var titleError by rememberSaveable(formKey) { mutableStateOf<String?>(null) }
+    var showInlineDatePicker by rememberSaveable(formKey) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val selectedDate = LocalDate.ofEpochDay(selectedDateEpochDay)
@@ -136,32 +137,6 @@ fun AddEditTransactionScreen(
     }
     val accentColor = if (type == TransactionType.INCOME) PaisaTheme.colors.income else PaisaTheme.colors.expense
     val accentBg = if (type == TransactionType.INCOME) PaisaTheme.colors.incomeContainer else PaisaTheme.colors.expenseContainer
-
-    if (showDatePicker) {
-        val initialMillis = selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            selectedDateEpochDay = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                                .toEpochDay()
-                        }
-                        showDatePicker = false
-                    }
-                ) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
 
     if (showDeleteConfirm && existingTransaction != null && onDelete != null) {
         ConfirmDeleteDialog(
@@ -222,44 +197,68 @@ fun AddEditTransactionScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Button(
-                        onClick = {
-                            val paise = MoneyFormatter.parseAmountToPaise(amountInput)
-                            if (paise == null || paise <= 0L) {
-                                amountError = "Enter an amount greater than 0"
-                                return@Button
-                            }
-                            if (titleInput.isBlank()) {
-                                titleError = "Enter a ${type.label.lowercase()} title"
-                                return@Button
-                            }
-                            onSave(
-                                existingTransaction?.id ?: 0L,
-                                type,
-                                paise,
-                                titleInput.trim(),
-                                selectedCategory,
-                                selectedDate,
-                                selectedPaymentMethod,
-                                notesInput.trim()
-                            )
-                        },
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 600.dp)
-                            .height(52.dp)
-                            .testTag("save_transaction_button"),
-                        shape = RoundedCornerShape(15.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = Color.White
-                        )
+                            .widthIn(max = 600.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isEditing) "Update ${type.label}" else "Save ${type.label}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
+                        OutlinedButton(
+                            onClick = onBack,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp)
+                                .testTag("cancel_transaction_button"),
+                            shape = RoundedCornerShape(15.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                val paise = MoneyFormatter.parseAmountToPaise(amountInput)
+                                if (paise == null || paise <= 0L) {
+                                    amountError = "Enter an amount greater than 0"
+                                    return@Button
+                                }
+                                if (titleInput.isBlank()) {
+                                    titleError = "Enter a ${type.label.lowercase()} title"
+                                    return@Button
+                                }
+                                onSave(
+                                    existingTransaction?.id ?: 0L,
+                                    type,
+                                    paise,
+                                    titleInput.trim(),
+                                    selectedCategory,
+                                    selectedDate,
+                                    selectedPaymentMethod,
+                                    notesInput.trim()
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .height(52.dp)
+                                .testTag("save_transaction_button"),
+                            shape = RoundedCornerShape(15.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accentColor,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Text(
+                                text = if (isEditing) "Update ${type.label}" else "Save ${type.label}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }
@@ -322,7 +321,39 @@ fun AddEditTransactionScreen(
                     }
                 }
 
-                // Amount & Title Card
+                // Prominent Amount Card (full-screen, no floating overlay)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.4f))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AmountInputField(
+                            value = amountInput,
+                            onValueChange = {
+                                amountInput = it
+                                amountError = null
+                            },
+                            currencySymbol = currencySymbol,
+                            label = "${type.label} Amount",
+                            placeholder = "0.00",
+                            errorMessage = amountError,
+                            accentColor = accentColor,
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 26.sp,
+                            minHeight = 68.dp,
+                            testTag = "tx_amount_input"
+                        )
+                    }
+                }
+
+                // Title & Date Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -335,23 +366,6 @@ fun AddEditTransactionScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        AmountInputField(
-                            value = amountInput,
-                            onValueChange = {
-                                amountInput = it
-                                amountError = null
-                            },
-                            currencySymbol = currencySymbol,
-                            label = "Amount",
-                            placeholder = "0.00",
-                            errorMessage = amountError,
-                            accentColor = accentColor,
-                            textColor = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 22.sp,
-                            minHeight = 62.dp,
-                            testTag = "tx_amount_input"
-                        )
-
                         OutlinedTextField(
                             value = titleInput,
                             onValueChange = {
@@ -375,14 +389,14 @@ fun AddEditTransactionScreen(
                             shape = RoundedCornerShape(14.dp)
                         )
 
-                        // Date Selector Row
+                        // Date Selector Row (expands inline instead of a popup dialog)
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)
                                 .testTag("tx_date_picker_button")
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable { showDatePicker = true },
+                                .clickable { showInlineDatePicker = !showInlineDatePicker },
                             shape = RoundedCornerShape(14.dp),
                             color = accentBg.copy(alpha = 0.5f),
                             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f))
@@ -410,10 +424,46 @@ fun AddEditTransactionScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Change",
+                                    text = if (showInlineDatePicker) "Hide" else "Change",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = accentColor
                                 )
+                            }
+                        }
+
+                        if (showInlineDatePicker) {
+                            val initialMillis = selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+                            val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("tx_inline_date_picker")
+                            ) {
+                                DatePicker(
+                                    state = datePickerState,
+                                    showModeToggle = false
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    TextButton(
+                                        onClick = { showInlineDatePicker = false },
+                                        modifier = Modifier.testTag("tx_date_picker_cancel")
+                                    ) { Text("Close") }
+                                    TextButton(
+                                        onClick = {
+                                            datePickerState.selectedDateMillis?.let { millis ->
+                                                selectedDateEpochDay = Instant.ofEpochMilli(millis)
+                                                    .atZone(ZoneOffset.UTC)
+                                                    .toLocalDate()
+                                                    .toEpochDay()
+                                            }
+                                            showInlineDatePicker = false
+                                        },
+                                        modifier = Modifier.testTag("tx_date_picker_confirm")
+                                    ) { Text("Apply Date") }
+                                }
                             }
                         }
                     }

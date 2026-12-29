@@ -183,6 +183,61 @@ class AmountInputFieldTest {
         verifyEditTransactionPrefill(ThemeMode.DARK, TransactionType.EXPENSE)
     }
 
+    @Test
+    fun fullScreenForm_cancelAndBackButtons_navigateBackWithoutSaving() {
+        var backClicks = 0
+        var saveClicks = 0
+
+        composeTestRule.setContent {
+            PaisaTrackTheme(themeMode = ThemeMode.LIGHT) {
+                AddEditTransactionScreen(
+                    existingTransaction = null,
+                    initialType = TransactionType.EXPENSE,
+                    initialDate = LocalDate.of(2026, 12, 29),
+                    currencyCode = "INR",
+                    currencySymbol = "₹",
+                    onBack = { backClicks++ },
+                    onSave = { _, _, _, _, _, _, _, _ -> saveClicks++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("cancel_transaction_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, backClicks)
+        assertEquals(0, saveClicks)
+
+        composeTestRule.onNodeWithTag("tx_form_back_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(2, backClicks)
+        assertEquals(0, saveClicks)
+    }
+
+    @Test
+    fun fullScreenForm_inlineDatePicker_expandsAndCollapsesWithoutOverlay() {
+        composeTestRule.setContent {
+            PaisaTrackTheme(themeMode = ThemeMode.LIGHT) {
+                AddEditTransactionScreen(
+                    existingTransaction = null,
+                    initialType = TransactionType.INCOME,
+                    initialDate = LocalDate.of(2026, 12, 29),
+                    currencyCode = "INR",
+                    currencySymbol = "₹",
+                    onBack = {},
+                    onSave = { _, _, _, _, _, _, _, _ -> }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("tx_inline_date_picker").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("tx_date_picker_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tx_inline_date_picker").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tx_date_picker_cancel").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tx_inline_date_picker").assertDoesNotExist()
+    }
+
     private fun verifyAddTransactionFlow(themeMode: ThemeMode, type: TransactionType) {
         var savedPaise: Long? = null
         var savedType: TransactionType? = null
