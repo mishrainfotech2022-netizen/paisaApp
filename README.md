@@ -1,11 +1,40 @@
-<div align="center">
+# PaisaTrack
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**PaisaTrack** is a 100% offline personal income, expense, savings, budget, and monthly calendar Android app built with Kotlin, Jetpack Compose, Material 3, MVVM, and Room Database.
 
-  <h1>Built with AI Studio</h2>
+## Key Features
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **100% Offline & Private**: All financial records stay strictly inside your phone's local Room SQLite database. No Firebase, no cloud sync, no login, no ads, and no subscriptions.
+- **Exact Paise-Precision Calculations**: Monetary values are stored as integer `Long` paise to prevent rounding drift.
+  - `Monthly Savings = Monthly Income − Monthly Expenses`
+  - `Monthly Closing Balance = Monthly Opening Balance + Monthly Income − Monthly Expenses`
+  - `Next Month Opening Balance = Previous Month Closing Balance`
+  - `Total Available Balance = Initial Capital + All Income − All Expenses`
+  - Carried-forward balances are never double-counted as income.
+- **Interactive Monthly Calendar**: Displays every day of the month with daily income totals in green, daily expense totals in red, today's highlight, transaction indicators, and tap-to-view Date Details with quick Add/Edit/Delete actions.
+- **Home Dashboard**: Six key metric cards (Total Available Balance, Opening Balance, Monthly Income, Monthly Expenses, Monthly Savings, Monthly Budget Remaining), quick Add Income/Expense actions, Income vs. Expense bar summary, budget alerts, and recent transactions.
+- **Transaction History**: Separate Expense History and Income History tabs with search, date filter, category filter, payment method filter, monthly totals, and edit/delete actions.
+- **Reports & Analytics**: Monthly and Yearly reports, previous-month comparison deltas, Category-wise Expense Donut chart, Daily Spending bar chart with Highest Spending Day highlight, Income vs. Expense grouped bar chart, and Monthly Savings Trend line chart.
+- **Monthly Budget System**: Per-month spending limits with optional default carry-over, usage percentage, 80% warning banner, and 100% exceeded alert.
+- **Settings & Data Safety**: Edit Opening Capital, change currency (₹ INR default), Light/Dark/System themes, Export to CSV, Full Local Backup (JSON), and Restore Backup with preview confirmation.
+- **Optional GitHub Releases APK Updater**: Configure your own public GitHub Releases URL (or direct HTTPS `.apk` URL) in Settings. Internet is only accessed when you explicitly tap **Download Latest APK**.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Open & Run in Android Studio
 
-</div>
+1. Open the project folder in **Android Studio**.
+2. Click **Sync Project with Gradle Files**.
+3. Select your connected Android phone or emulator (Android 8.0 / API 26 or newer).
+4. Click **Run** to build and install PaisaTrack.
+
+## Building Debug & Release APKs via GitHub Actions
+
+A workflow is included at `.github/workflows/android-build.yml`:
+- Every push runs unit tests and builds the **Debug APK** and **Release APK** artifacts.
+- To sign release builds automatically, add `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's **Settings → Secrets and variables → Actions**.
+- Pushing a version tag (e.g. `v1.0.0`) automatically attaches the APKs to a new GitHub Release, which works directly with the in-app **Download Latest APK** button once configured.
+
+## Configuring "Download Latest APK"
+
+1. Open **Settings → App Updates → Configure GitHub Releases URL**.
+2. Enter your public repository URL, such as `https://github.com/<owner>/<repo>/releases` (or a direct HTTPS `.apk` link).
+3. Tap **Download Latest APK**. The app will check the release, show download progress, and prompt for Android's "Install unknown apps" permission if needed before launching the installer.

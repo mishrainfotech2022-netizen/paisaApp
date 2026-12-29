@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude local financial database from automatic cloud backup to keep records strictly on-device. -->
+    <exclude domain="database" path="paisatrack_offline.db" />
+    <exclude domain="database" path="paisatrack_offline.db-shm" />
+    <exclude domain="database" path="paisatrack_offline.db-wal" />
+</full-backup-content>

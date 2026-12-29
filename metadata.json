@@ -1,0 +1,6 @@
+{
+  "name": "PaisaTrack",
+  "description": "Offline personal income, expense, savings, budget and calendar tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
