@@ -32,6 +32,9 @@ data class CurrencyOption(
 )
 
 object PaisaConstants {
+    const val DEFAULT_APK_RELEASES_URL =
+        "https://github.com/mishrainfotech2022-netizen/paisaApp/releases"
+
     val INCOME_CATEGORIES = listOf(
         "Salary",
         "Business Income",
@@ -99,7 +102,7 @@ data class AppConfig(
     val themeMode: ThemeMode = ThemeMode.LIGHT,
     val defaultMonthlyBudgetPaise: Long = 0L,
     val hasCompletedOnboarding: Boolean = false,
-    val apkUpdateUrl: String = ""
+    val apkUpdateUrl: String = PaisaConstants.DEFAULT_APK_RELEASES_URL
 )
 
 data class HistoryFilters(

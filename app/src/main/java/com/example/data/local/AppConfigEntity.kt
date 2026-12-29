@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.data.model.AppConfig
+import com.example.data.model.PaisaConstants
 import com.example.data.model.ThemeMode
 
 @Entity(tableName = "app_config")
@@ -14,7 +15,7 @@ data class AppConfigEntity(
     val themeMode: String = ThemeMode.LIGHT.value,
     val defaultMonthlyBudgetPaise: Long = 0L,
     val hasCompletedOnboarding: Boolean = false,
-    val apkUpdateUrl: String = ""
+    val apkUpdateUrl: String = PaisaConstants.DEFAULT_APK_RELEASES_URL
 ) {
     fun toDomain(): AppConfig = AppConfig(
         openingCapitalPaise = openingCapitalPaise,

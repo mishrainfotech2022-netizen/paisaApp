@@ -35,6 +35,10 @@ A workflow is included at `.github/workflows/android-build.yml`:
 
 ## Configuring "Download Latest APK"
 
-1. Open **Settings → App Updates → Configure GitHub Releases URL**.
-2. Enter your public repository URL, such as `https://github.com/<owner>/<repo>/releases` (or a direct HTTPS `.apk` link).
-3. Tap **Download Latest APK**. The app will check the release, show download progress, and prompt for Android's "Install unknown apps" permission if needed before launching the installer.
+The default updater URL is pre-configured to your GitHub Releases page:
+
+`https://github.com/mishrainfotech2022-netizen/paisaApp/releases`
+
+1. Push the project to that repository and publish a release (for example by pushing tag `v1.0.0`, which triggers `.github/workflows/android-build.yml`).
+2. In the app, tap **Settings → App Updates → Download Latest APK**.
+3. You can also change this URL anytime via **Configure GitHub Releases URL**.

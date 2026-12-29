@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.model.PaisaConstants
 
 @Database(
     entities = [
@@ -13,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MonthlyBudgetEntity::class,
         AppConfigEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class PaisaTrackDatabase : RoomDatabase() {
@@ -24,13 +25,20 @@ abstract class PaisaTrackDatabase : RoomDatabase() {
     companion object {
         const val DATABASE_NAME = "paisatrack_offline.db"
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE app_config SET apkUpdateUrl = '${PaisaConstants.DEFAULT_APK_RELEASES_URL}' WHERE apkUpdateUrl = ''"
+                )
+            }
+        }
+
         /**
          * Explicit migrations list so future schema upgrades preserve all user data.
          * Never use fallbackToDestructiveMigration().
          */
         val ALL_MIGRATIONS: Array<Migration> = arrayOf(
-            // Example placeholder for future v1 -> v2 schema additions:
-            // object : Migration(1, 2) { override fun migrate(db: SupportSQLiteDatabase) { ... } }
+            MIGRATION_1_2
         )
 
         @Volatile
@@ -52,7 +60,7 @@ abstract class PaisaTrackDatabase : RoomDatabase() {
                                 INSERT OR IGNORE INTO app_config (
                                     id, openingCapitalPaise, currencyCode, currencySymbol,
                                     themeMode, defaultMonthlyBudgetPaise, hasCompletedOnboarding, apkUpdateUrl
-                                ) VALUES (1, 0, 'INR', '₹', 'LIGHT', 0, 0, '')
+                                ) VALUES (1, 0, 'INR', '₹', 'LIGHT', 0, 0, '${PaisaConstants.DEFAULT_APK_RELEASES_URL}')
                                 """.trimIndent()
                             )
                         }

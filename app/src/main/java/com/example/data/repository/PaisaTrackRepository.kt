@@ -276,7 +276,9 @@ class PaisaTrackRepository(private val database: PaisaTrackDatabase) {
             themeMode = configObj.optString("themeMode", ThemeMode.LIGHT.value),
             defaultMonthlyBudgetPaise = configObj.optLong("defaultMonthlyBudgetPaise", 0L),
             hasCompletedOnboarding = true,
-            apkUpdateUrl = configObj.optString("apkUpdateUrl", "")
+            apkUpdateUrl = configObj.optString("apkUpdateUrl", "").ifBlank {
+                com.example.data.model.PaisaConstants.DEFAULT_APK_RELEASES_URL
+            }
         )
 
         val budgetsArr = root.optJSONArray("budgets") ?: JSONArray()
