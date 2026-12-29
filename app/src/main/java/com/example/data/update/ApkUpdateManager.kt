@@ -8,6 +8,7 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -37,13 +38,24 @@ data class ResolvedApkAsset(
     val versionLabel: String
 )
 
+private data class HttpResponseResult(
+    val code: Int,
+    val body: String
+)
+
+private data class GitHubRepoRef(
+    val owner: String,
+    val repo: String,
+    val specificTag: String? = null
+)
+
 class ApkUpdateManager(private val context: Context) {
 
     /**
      * Resolves a user-configured HTTPS URL:
      * - Direct `.apk` download link
      * - GitHub API URL (`https://api.github.com/repos/owner/repo/releases/latest`)
-     * - GitHub web URL (`https://github.com/owner/repo` or `https://github.com/owner/repo/releases/...`)
+     * - GitHub web URL (`https://github.com/owner/repo`, `/releases`, or `/releases/tag/v1.0.0`)
      */
     suspend fun resolveLatestApk(configuredUrl: String): Result<ResolvedApkAsset> =
         withContext(Dispatchers.IO) {
@@ -61,55 +73,63 @@ class ApkUpdateManager(private val context: Context) {
                     )
                 }
 
-                // Convert github.com repo/releases page URL to GitHub REST API latest release endpoint
-                val apiUrl = normalizeGitHubApiUrl(trimmed)
+                // Direct GitHub API URL
+                if (trimmed.startsWith("https://api.github.com/repos/", ignoreCase = true)) {
+                    val res = fetchGitHubJson(trimmed)
+                    if (res.code !in 200..299) {
+                        throw IllegalStateException(formatHttpError(res.code, null))
+                    }
+                    return@runCatching if (res.body.trimStart().startsWith("[")) {
+                        extractApkFromReleasesArray(JSONArray(res.body))
+                    } else {
+                        extractApkFromRelease(JSONObject(res.body))
+                    }
+                }
+
+                val repoRef = parseGitHubRepo(trimmed)
                     ?: throw IllegalArgumentException(
                         "Unsupported URL. Use a GitHub Releases URL (https://github.com/<owner>/<repo>/releases) or direct .apk HTTPS URL."
                     )
 
-                val connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15_000
-                    readTimeout = 20_000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "PaisaTrack-Android-Updater")
+                val primaryUrl = if (repoRef.specificTag != null) {
+                    "https://api.github.com/repos/${repoRef.owner}/${repoRef.repo}/releases/tags/${repoRef.specificTag}"
+                } else {
+                    "https://api.github.com/repos/${repoRef.owner}/${repoRef.repo}/releases/latest"
                 }
 
-                try {
-                    val code = connection.responseCode
-                    if (code !in 200..299) {
-                        throw IllegalStateException("GitHub returned HTTP $code. Check that the repository and release are public.")
-                    }
-                    val body = connection.inputStream.bufferedReader().use { it.readText() }
-                    val json = JSONObject(body)
-                    val tag = json.optString("tag_name", json.optString("name", "latest"))
-                    val assets = json.optJSONArray("assets")
-                        ?: throw IllegalStateException("No release assets found in $tag.")
+                val primary = fetchGitHubJson(primaryUrl)
+                if (primary.code in 200..299) {
+                    return@runCatching extractApkFromRelease(JSONObject(primary.body))
+                }
 
-                    var chosenUrl: String? = null
-                    var chosenName: String? = null
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.getJSONObject(i)
-                        val name = asset.optString("name", "")
-                        val url = asset.optString("browser_download_url", "")
-                        if (name.endsWith(".apk", ignoreCase = true) && url.startsWith("https://")) {
-                            // Prefer release APK if multiple APKs exist
-                            if (chosenUrl == null || name.contains("release", ignoreCase = true)) {
-                                chosenUrl = url
-                                chosenName = name
+                // If /releases/latest returns 404, check /releases to distinguish:
+                // (a) pre-release exists, (b) repo is public with zero releases yet, or (c) repo is private/missing.
+                if (primary.code == 404 && repoRef.specificTag == null) {
+                    val allReleasesUrl =
+                        "https://api.github.com/repos/${repoRef.owner}/${repoRef.repo}/releases"
+                    val listRes = fetchGitHubJson(allReleasesUrl)
+                    when {
+                        listRes.code in 200..299 -> {
+                            val arr = JSONArray(listRes.body)
+                            if (arr.length() == 0) {
+                                throw IllegalStateException(
+                                    "No GitHub Release is published yet in ${repoRef.owner}/${repoRef.repo}. " +
+                                        "Push a version tag (e.g. v1.0.0) or create a Release with an .apk file attached."
+                                )
                             }
+                            return@runCatching extractApkFromReleasesArray(arr)
                         }
+                        listRes.code == 404 -> {
+                            throw IllegalStateException(
+                                "Repository ${repoRef.owner}/${repoRef.repo} was not found or is Private. " +
+                                    "Make it Public on GitHub and publish a Release with an .apk file."
+                            )
+                        }
+                        else -> throw IllegalStateException(formatHttpError(listRes.code, repoRef))
                     }
-
-                    val finalUrl = chosenUrl
-                        ?: throw IllegalStateException("Release $tag does not contain an .apk asset.")
-                    ResolvedApkAsset(
-                        downloadUrl = finalUrl,
-                        versionLabel = "$tag (${chosenName ?: "app.apk"})"
-                    )
-                } finally {
-                    connection.disconnect()
                 }
+
+                throw IllegalStateException(formatHttpError(primary.code, repoRef))
             }
         }
 
@@ -195,17 +215,84 @@ class ApkUpdateManager(private val context: Context) {
         }
     }
 
-    private fun normalizeGitHubApiUrl(raw: String): String? {
-        val clean = raw.removeSuffix("/")
-        if (clean.startsWith("https://api.github.com/repos/", ignoreCase = true)) {
-            return clean
+    private fun fetchGitHubJson(apiUrl: String): HttpResponseResult {
+        val connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "PaisaTrack-Android-Updater")
         }
+        return try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            HttpResponseResult(code, body)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun extractApkFromReleasesArray(releases: JSONArray): ResolvedApkAsset {
+        for (i in 0 until releases.length()) {
+            val release = releases.getJSONObject(i)
+            if (release.optBoolean("draft", false)) continue
+            val candidate = runCatching { extractApkFromRelease(release) }.getOrNull()
+            if (candidate != null) return candidate
+        }
+        throw IllegalStateException("Published release found, but no .apk file is attached yet.")
+    }
+
+    private fun extractApkFromRelease(json: JSONObject): ResolvedApkAsset {
+        val tag = json.optString("tag_name", json.optString("name", "latest"))
+        val assets = json.optJSONArray("assets")
+            ?: throw IllegalStateException("No release assets found in $tag.")
+
+        var chosenUrl: String? = null
+        var chosenName: String? = null
+        for (i in 0 until assets.length()) {
+            val asset = assets.getJSONObject(i)
+            val name = asset.optString("name", "")
+            val url = asset.optString("browser_download_url", "")
+            if (name.endsWith(".apk", ignoreCase = true) && url.startsWith("https://")) {
+                if (chosenUrl == null || name.contains("release", ignoreCase = true)) {
+                    chosenUrl = url
+                    chosenName = name
+                }
+            }
+        }
+
+        val finalUrl = chosenUrl
+            ?: throw IllegalStateException("Release $tag does not contain an .apk asset.")
+        return ResolvedApkAsset(
+            downloadUrl = finalUrl,
+            versionLabel = "$tag (${chosenName ?: "app.apk"})"
+        )
+    }
+
+    private fun formatHttpError(code: Int, repoRef: GitHubRepoRef?): String = when (code) {
+        403, 429 -> "GitHub API rate limit reached (HTTP $code). Try again later or use a direct .apk URL."
+        404 -> {
+            val target = repoRef?.let { "${it.owner}/${it.repo}" } ?: "the repository"
+            "No published release found for $target (HTTP 404). Ensure the repository is Public and has a Release with an .apk asset."
+        }
+        else -> "GitHub returned HTTP $code. Check your URL and internet connection."
+    }
+
+    private fun parseGitHubRepo(raw: String): GitHubRepoRef? {
+        val clean = raw.substringBefore("?").substringBefore("#").removeSuffix("/")
         val githubPrefix = "https://github.com/"
         if (!clean.startsWith(githubPrefix, ignoreCase = true)) return null
         val segments = clean.substring(githubPrefix.length).split("/").filter { it.isNotBlank() }
         if (segments.size < 2) return null
         val owner = segments[0]
         val repo = segments[1].removeSuffix(".git")
-        return "https://api.github.com/repos/$owner/$repo/releases/latest"
+        val specificTag = if (segments.size >= 5 &&
+            segments[2].equals("releases", ignoreCase = true) &&
+            segments[3].equals("tag", ignoreCase = true)
+        ) {
+            segments[4]
+        } else null
+        return GitHubRepoRef(owner = owner, repo = repo, specificTag = specificTag)
     }
 }
