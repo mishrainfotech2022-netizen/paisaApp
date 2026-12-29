@@ -6,15 +6,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import com.example.data.model.ThemeMode
 import com.example.data.model.TransactionItem
@@ -51,7 +54,7 @@ class AmountInputFieldTest {
     }
 
     @Test
-    fun amountInputField_rendersTypedDecimalDigitsWithOpaqueThemeTextColor() {
+    fun amountInputField_rendersLabelCurrencyPlaceholderDigitsAndFocusWithOpaqueColor() {
         var latestValue = ""
         var resolvedColor = Color.Unspecified
 
@@ -67,33 +70,46 @@ class AmountInputFieldTest {
                     },
                     currencySymbol = "₹",
                     label = "Amount",
+                    placeholder = "0.00",
                     testTag = "test_amount"
                 )
             }
         }
 
+        // Verify label, currency symbol, placeholder, and container are all displayed with non-zero size
+        val labelNode = composeTestRule.onNodeWithTag("test_amount_label", useUnmergedTree = true)
+        val currencyNode = composeTestRule.onNodeWithTag("test_amount_currency", useUnmergedTree = true)
+        val placeholderNode = composeTestRule.onNodeWithTag("test_amount_placeholder", useUnmergedTree = true)
         val amountNode = composeTestRule.onNodeWithTag("test_amount")
+
+        labelNode.assertIsDisplayed()
+        currencyNode.assertIsDisplayed()
+        placeholderNode.assertIsDisplayed()
         amountNode.assertIsDisplayed()
+
+        assertPositiveBounds("label", labelNode.fetchSemanticsNode().boundsInRoot.let { it.width to it.height })
+        assertPositiveBounds("currency", currencyNode.fetchSemanticsNode().boundsInRoot.let { it.width to it.height })
+        assertPositiveBounds("amount", amountNode.fetchSemanticsNode().boundsInRoot.let { it.width to it.height })
+
+        // Focus and type decimal amount
+        amountNode.performClick()
+        amountNode.assertIsFocused()
         amountNode.performTextInput("12345.50")
         composeTestRule.waitForIdle()
 
         assertEquals("12345.50", latestValue)
+        placeholderNode.assertDoesNotExist()
         amountNode.assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.EditableText,
-                androidx.compose.ui.text.AnnotatedString("12345.50")
+                AnnotatedString("12345.50")
             )
         )
         assertTrue("Expected opaque text color", resolvedColor.alpha == 1f)
 
-        val bounds = amountNode.fetchSemanticsNode().boundsInRoot
-        assertTrue("Expected positive input width", bounds.width > 0f)
-        assertTrue("Expected positive input height", bounds.height > 0f)
-
-        // Confirm Compose actually laid out the typed characters with visible bounds.
         val layoutResults = mutableListOf<TextLayoutResult>()
         val getTextLayoutAction = amountNode.fetchSemanticsNode().config
-            .getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { null }
+            .getOrElseNullable(SemanticsActions.GetTextLayoutResult) { null }
         if (getTextLayoutAction != null) {
             getTextLayoutAction.action?.invoke(layoutResults)
             assertTrue("Expected TextLayoutResult for typed amount", layoutResults.isNotEmpty())
@@ -106,13 +122,55 @@ class AmountInputFieldTest {
     }
 
     @Test
-    fun addIncome_lightTheme_typing12345_50_displaysAndSavesExactPaise() {
+    fun amountInputField_showsErrorTextWhenValidationFails() {
+        composeTestRule.setContent {
+            PaisaTrackTheme(themeMode = ThemeMode.DARK) {
+                AmountInputField(
+                    value = "",
+                    onValueChange = {},
+                    currencySymbol = "₹",
+                    label = "Amount",
+                    errorMessage = "Enter an amount greater than 0",
+                    testTag = "err_amount"
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("err_amount_label", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("err_amount_currency", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("err_amount_error", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("err_amount").assertIsDisplayed()
+    }
+
+    @Test
+    fun addIncome_lightTheme_displaysSectionAndSavesExactPaise() {
         verifyAddTransactionFlow(ThemeMode.LIGHT, TransactionType.INCOME)
     }
 
     @Test
-    fun addExpense_darkTheme_typing12345_50_displaysAndSavesExactPaise() {
+    fun addExpense_darkTheme_displaysSectionAndSavesExactPaise() {
         verifyAddTransactionFlow(ThemeMode.DARK, TransactionType.EXPENSE)
+    }
+
+    @Test
+    fun addIncome_darkTheme_showsValidationErrorOnEmptySave() {
+        composeTestRule.setContent {
+            PaisaTrackTheme(themeMode = ThemeMode.DARK) {
+                AddEditTransactionScreen(
+                    existingTransaction = null,
+                    initialType = TransactionType.INCOME,
+                    initialDate = LocalDate.of(2026, 12, 29),
+                    currencyCode = "INR",
+                    currencySymbol = "₹",
+                    onBack = {},
+                    onSave = { _, _, _, _, _, _, _, _ -> }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("save_transaction_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("tx_amount_input_error", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -146,15 +204,22 @@ class AmountInputFieldTest {
             }
         }
 
+        composeTestRule.onNodeWithTag("tx_amount_input_label", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tx_amount_input_currency", useUnmergedTree = true)
+            .assertIsDisplayed()
+
         val amountNode = composeTestRule.onNodeWithTag("tx_amount_input")
         amountNode.performScrollTo().assertIsDisplayed()
+        amountNode.performClick()
         amountNode.performTextInput("12345.50")
         composeTestRule.waitForIdle()
 
         amountNode.assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.EditableText,
-                androidx.compose.ui.text.AnnotatedString("12345.50")
+                AnnotatedString("12345.50")
             )
         )
 
@@ -199,13 +264,24 @@ class AmountInputFieldTest {
             }
         }
 
+        composeTestRule.onNodeWithTag("tx_amount_input_label", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("tx_amount_input_currency", useUnmergedTree = true)
+            .assertIsDisplayed()
+
         val amountNode = composeTestRule.onNodeWithTag("tx_amount_input")
         amountNode.performScrollTo().assertIsDisplayed()
         amountNode.assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.EditableText,
-                androidx.compose.ui.text.AnnotatedString("12345.50")
+                AnnotatedString("12345.50")
             )
         )
+    }
+
+    private fun assertPositiveBounds(name: String, size: Pair<Float, Float>) {
+        assertTrue("Expected positive width for $name", size.first > 0f)
+        assertTrue("Expected positive height for $name", size.second > 0f)
     }
 }

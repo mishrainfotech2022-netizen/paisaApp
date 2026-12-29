@@ -330,7 +330,9 @@ fun AddEditTransactionScreen(
                     border = BorderStroke(1.dp, PaisaTheme.colors.cardBorder)
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         AmountInputField(
