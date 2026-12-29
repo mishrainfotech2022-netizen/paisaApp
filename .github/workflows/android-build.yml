@@ -33,6 +33,29 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      # debug.keystore is gitignored; restore from debug.keystore.base64 if present
+      # (keeps signature compatible with AI Studio builds), otherwise generate a
+      # standard Android debug keystore so :app:validateSigningDebug always passes.
+      - name: Prepare debug.keystore for debugConfig signing
+        run: |
+          if [ -f debug.keystore ]; then
+            echo "debug.keystore already present."
+          elif [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64."
+          else
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated standard Android debug.keystore."
+          fi
+
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 

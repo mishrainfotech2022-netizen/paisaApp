@@ -30,6 +30,7 @@
 
 A workflow is included at `.github/workflows/android-build.yml`:
 - Runs on **JDK 21 (Temurin)**, which is required by Robolectric 4.16.1 when testing against Android SDK 36 (app bytecode targets Java 17 compatibility).
+- Automatically restores `debug.keystore` from `debug.keystore.base64` (or generates a standard debug keystore via `keytool`) so `:app:validateSigningDebug` passes in CI without manual uploads.
 - Every push runs unit tests and builds the **Debug APK** artifact (`PaisaTrack-debug-apk`).
 - To sign release builds automatically, add `KEYSTORE_BASE64`, `STORE_PASSWORD`, and `KEY_PASSWORD` to your repository's **Settings → Secrets and variables → Actions**.
 - Pushing a version tag (e.g. `v1.0.0`) automatically attaches the APKs to a new GitHub Release, which works directly with the in-app **Download Latest APK** button.
