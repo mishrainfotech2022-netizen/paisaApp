@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -35,7 +34,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,13 +49,14 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.PaisaConstants
 import com.example.domain.MoneyFormatter
+import com.example.ui.components.AmountInputField
 import com.example.ui.theme.PaisaTheme
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -169,29 +168,22 @@ fun OnboardingScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
+                    AmountInputField(
                         value = capitalInput,
                         onValueChange = {
-                            capitalInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' || ch == '-' }
+                            capitalInput = it
                             capitalError = null
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_capital_input"),
-                        label = { Text("Starting balance") },
-                        prefix = {
-                            Text(
-                                text = "${selectedCurrency.symbol} ",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        placeholder = { Text("50000") },
-                        singleLine = true,
-                        isError = capitalError != null,
-                        supportingText = capitalError?.let { msg -> { Text(msg) } },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(14.dp)
+                        currencySymbol = selectedCurrency.symbol,
+                        label = "Starting balance",
+                        placeholder = "50000",
+                        errorMessage = capitalError,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        textColor = MaterialTheme.colorScheme.onSurface,
+                        allowNegative = true,
+                        fontSize = 19.sp,
+                        minHeight = 58.dp,
+                        testTag = "onboarding_capital_input"
                     )
 
                     Spacer(Modifier.height(14.dp))
@@ -202,29 +194,21 @@ fun OnboardingScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
+                    AmountInputField(
                         value = budgetInput,
                         onValueChange = {
-                            budgetInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                            budgetInput = it
                             budgetError = null
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("onboarding_budget_input"),
-                        label = { Text("Target monthly budget") },
-                        prefix = {
-                            Text(
-                                text = "${selectedCurrency.symbol} ",
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        placeholder = { Text("20000") },
-                        singleLine = true,
-                        isError = budgetError != null,
-                        supportingText = budgetError?.let { msg -> { Text(msg) } },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(14.dp)
+                        currencySymbol = selectedCurrency.symbol,
+                        label = "Target monthly budget",
+                        placeholder = "20000",
+                        errorMessage = budgetError,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        textColor = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 19.sp,
+                        minHeight = 58.dp,
+                        testTag = "onboarding_budget_input"
                     )
 
                     Spacer(Modifier.height(14.dp))

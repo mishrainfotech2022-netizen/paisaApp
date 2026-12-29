@@ -62,12 +62,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.PaisaConstants
 import com.example.data.model.TransactionItem
 import com.example.data.model.TransactionType
 import com.example.domain.MoneyFormatter
+import com.example.ui.components.AmountInputField
 import com.example.ui.components.CategoryStyle
 import com.example.ui.components.ConfirmDeleteDialog
 import com.example.ui.theme.PaisaTheme
@@ -332,35 +333,21 @@ fun AddEditTransactionScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OutlinedTextField(
+                        AmountInputField(
                             value = amountInput,
                             onValueChange = {
-                                amountInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                                amountInput = it
                                 amountError = null
                             },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("tx_amount_input"),
-                            label = { Text("Amount") },
-                            prefix = {
-                                Text(
-                                    text = "$currencySymbol ",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = accentColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
-                            textStyle = MaterialTheme.typography.headlineSmall.copy(
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold,
-                                color = accentColor
-                            ),
-                            placeholder = { Text("0.00") },
-                            singleLine = true,
-                            isError = amountError != null,
-                            supportingText = amountError?.let { msg -> { Text(msg) } },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            shape = RoundedCornerShape(14.dp)
+                            currencySymbol = currencySymbol,
+                            label = "Amount",
+                            placeholder = "0.00",
+                            errorMessage = amountError,
+                            accentColor = accentColor,
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 22.sp,
+                            minHeight = 62.dp,
+                            testTag = "tx_amount_input"
                         )
 
                         OutlinedTextField(

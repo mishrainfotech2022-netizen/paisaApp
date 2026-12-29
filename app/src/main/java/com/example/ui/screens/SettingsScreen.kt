@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Backup
@@ -66,9 +65,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.model.PaisaConstants
 import com.example.data.model.ThemeMode
@@ -76,6 +75,7 @@ import com.example.data.repository.BackupPreview
 import com.example.data.update.ApkUpdateState
 import com.example.domain.BudgetAlertLevel
 import com.example.domain.MoneyFormatter
+import com.example.ui.components.AmountInputField
 import com.example.ui.components.BudgetAlertBanner
 import com.example.ui.components.BudgetProgressBar
 import com.example.ui.theme.PaisaTheme
@@ -652,19 +652,22 @@ private fun EditOpeningCapitalDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
+                AmountInputField(
                     value = input,
                     onValueChange = {
-                        input = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' || ch == '-' }
+                        input = it
                         error = null
                     },
-                    label = { Text("Opening capital") },
-                    prefix = { Text("$currencySymbol ") },
-                    isError = error != null,
-                    supportingText = error?.let { msg -> { Text(msg) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("dialog_capital_input")
+                    currencySymbol = currencySymbol,
+                    label = "Opening capital",
+                    placeholder = "50000",
+                    errorMessage = error,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    allowNegative = true,
+                    fontSize = 18.sp,
+                    minHeight = 56.dp,
+                    testTag = "dialog_capital_input"
                 )
             }
         },
@@ -704,20 +707,21 @@ private fun EditMonthlyBudgetDialog(
         title = { Text("Monthly Budget ($monthLabel)") },
         text = {
             Column {
-                OutlinedTextField(
+                AmountInputField(
                     value = input,
                     onValueChange = {
-                        input = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }
+                        input = it
                         error = null
                     },
-                    label = { Text("Spending limit") },
-                    prefix = { Text("$currencySymbol ") },
-                    placeholder = { Text("20000") },
-                    isError = error != null,
-                    supportingText = error?.let { msg -> { Text(msg) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("dialog_budget_input")
+                    currencySymbol = currencySymbol,
+                    label = "Spending limit",
+                    placeholder = "20000",
+                    errorMessage = error,
+                    accentColor = MaterialTheme.colorScheme.primary,
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    minHeight = 56.dp,
+                    testTag = "dialog_budget_input"
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(
